@@ -1,7 +1,7 @@
 import React, { useContext, useState } from 'react'
 import Title from '../components/Title'
-import CartTotal from '../components/CartTotal'
 import { ShopContext } from '../context/ShopContext'
+import { toast } from 'react-toastify'
 
 const PlaceOrder = () => {
 
@@ -27,6 +27,15 @@ const PlaceOrder = () => {
   }
 
   const handlePlaceOrder = async () => {
+
+    const isFormValid = Object.values(formData).every(value => value.trim() !== '')
+
+    // ✅ TOAST VALIDATION (same concept as product page)
+    if (!isFormValid) {
+      toast.error('Fill all fields to place your order.')
+      return
+    }
+
     const orderItems = []
 
     for (const itemId in cartItems) {
@@ -34,13 +43,21 @@ const PlaceOrder = () => {
       if (!product) continue
 
       for (const key in cartItems[itemId]) {
-        orderItems.push({
-          name: product.name,
-          size: key,
-          quantity: cartItems[itemId][key],
-          price: product.price
-        })
+        if (cartItems[itemId][key] > 0) {
+          orderItems.push({
+            name: product.name,
+            size: key,
+            quantity: cartItems[itemId][key],
+            price: product.price
+          })
+        }
       }
+    }
+
+    // ✅ OPTIONAL: empty cart check (same UX logic style)
+    if (orderItems.length === 0) {
+      toast.error('Your cart is empty.')
+      return
     }
 
     const orderPayload = {
@@ -56,7 +73,9 @@ const PlaceOrder = () => {
         body: JSON.stringify(orderPayload)
       })
     } catch (error) {
-      console.error('Email sending failed', error)
+      console.error('Order sending failed', error)
+      toast.error('Something went wrong, try again.')
+      return
     }
 
     const message = `
@@ -67,14 +86,18 @@ ${formData.firstName} ${formData.lastName}
 Phone: ${formData.phone}
 
 Order:
-${orderItems.map(i => `${i.name} (${i.size}) x${i.quantity}`).join(', ')}
-
-Total: ${getCartAmount()}
+${orderItems.map(i => `${i.name} (${i.size}) x${i.quantity}`).join('\n')}
 `
 
-    const whatsappNumber = '17869757896' 
+    const whatsappNumber = '17869757896'
     const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`
-    window.location.href = whatsappUrl
+
+    // ✅ Nice feedback before redirect
+    toast.success('Redirecting to WhatsApp...')
+
+    setTimeout(() => {
+      window.location.href = whatsappUrl
+    }, 1000)
   }
 
   return (
@@ -109,10 +132,6 @@ Total: ${getCartAmount()}
 
       {/* Right side */}
       <div className="mt-8">
-        <div className="mt-8 min-w-80">
-          <CartTotal />
-        </div>
-
         <div className="mt-12">
           <Title text1={'PAYMENT'} text2={'METHOD'} />
 
@@ -123,7 +142,7 @@ Total: ${getCartAmount()}
           <div className="w-full text-end mt-8">
             <button
               onClick={handlePlaceOrder}
-              className="bg-black text-white px-16 py-3 text-sm"
+              className="bg-red-500 text-white px-16 py-3 text-sm"
             >
               PLACE ORDER
             </button>
